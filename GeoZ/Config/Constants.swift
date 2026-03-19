@@ -4,6 +4,7 @@ enum Constants {
     static let globeAutoRotateStep = 0.0009
     static let globeIdleTimeoutMS: Double = 1_500
     static let globeFocusDurationMS: Double = 1_050
+    static let globeCameraDistance: Double = 4.05
     static let globeMinZoom = 0.8
     static let globeMaxZoom = 1.45
     static let homeSheetPeekFraction: CGFloat = 0.12

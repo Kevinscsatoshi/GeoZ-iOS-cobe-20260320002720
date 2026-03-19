@@ -28,6 +28,7 @@ struct GlobeView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.allowsCameraControl = false
         view.isPlaying = true
+        view.preferredFramesPerSecond = 60
         view.antialiasingMode = .multisampling4X
         context.coordinator.ensureScene(on: view, theme: theme)
         context.coordinator.attach(to: view)
@@ -64,7 +65,7 @@ struct GlobeView: UIViewRepresentable {
         private let onHotspotTap: (String) -> Void
         private let onArcTap: (String) -> Void
 
-        private var cameraDistance: Float = 3.5
+        private var cameraDistance: Float = Float(Constants.globeCameraDistance)
         private var currentTheme: ThemeMode?
         private var lastInteractionAt = Date.distantPast
         private var focusedNodeId: String?
@@ -90,6 +91,7 @@ struct GlobeView: UIViewRepresentable {
             if let previousRotation {
                 view.scene?.rootNode.childNode(withName: "globe", recursively: false)?.eulerAngles = previousRotation
             }
+            view.scene?.rootNode.childNode(withName: "camera", recursively: false)?.position.z = cameraDistance
             currentTheme = theme
         }
 
@@ -127,41 +129,56 @@ struct GlobeView: UIViewRepresentable {
                 .forEach { $0.removeFromParentNode() }
 
             for node in vm.nodes {
-                let marker = SCNNode(geometry: SCNSphere(radius: node.id == selectedNodeId || node.isFocus ? 0.036 : 0.022))
+                let isSelected = node.id == selectedNodeId || node.isFocus
+                let marker = SCNNode(geometry: SCNSphere(radius: isSelected ? 0.02 : 0.014))
                 marker.name = "company-\(node.id)"
-                marker.geometry?.firstMaterial?.diffuse.contents = UIColor(tierColor(tier: node.tier))
-                marker.geometry?.firstMaterial?.emission.contents = UIColor(tierColor(tier: node.tier).opacity(node.id == selectedNodeId ? 0.42 : 0.2))
-                marker.position = GlobeMath.latLngToCartesian(lat: node.lat, lng: node.lng, radius: 1.03)
+                let markerColor = UIColor(tierColor(tier: node.tier))
+                marker.geometry?.firstMaterial?.lightingModel = .constant
+                marker.geometry?.firstMaterial?.diffuse.contents = markerColor
+                marker.geometry?.firstMaterial?.emission.contents = markerColor.withAlphaComponent(isSelected ? 0.58 : 0.26)
+                marker.position = GlobeMath.latLngToCartesian(lat: node.lat, lng: node.lng, radius: isSelected ? 1.05 : 1.03)
                 globe.addChildNode(marker)
+
+                if isSelected {
+                    let halo = SCNNode(geometry: SCNSphere(radius: 0.032))
+                    halo.name = "company-\(node.id)-halo"
+                    halo.geometry?.firstMaterial?.lightingModel = .constant
+                    halo.geometry?.firstMaterial?.diffuse.contents = markerColor.withAlphaComponent(0.12)
+                    halo.geometry?.firstMaterial?.emission.contents = markerColor.withAlphaComponent(0.2)
+                    halo.position = GlobeMath.latLngToCartesian(lat: node.lat, lng: node.lng, radius: 1.055)
+                    globe.addChildNode(halo)
+                }
             }
 
             for event in vm.eventMarkers {
-                let marker = SCNNode(geometry: SCNSphere(radius: vm.selectedEventId == event.id ? 0.028 : (isLiveOnlyStage ? 0.015 : 0.024)))
+                let isSelected = vm.selectedEventId == event.id
+                let marker = SCNNode(geometry: SCNSphere(radius: isSelected ? 0.022 : (isLiveOnlyStage ? 0.01 : 0.014)))
                 marker.name = "event-\(event.id)"
                 marker.geometry?.firstMaterial?.lightingModel = .constant
                 marker.geometry?.firstMaterial?.diffuse.contents = UIColor.clear
-                marker.geometry?.firstMaterial?.emission.contents = UIColor(event.severity == .critical ? .red : .orange)
-                    .withAlphaComponent(isLiveOnlyStage ? 0.68 : 0.9)
-                marker.position = GlobeMath.latLngToCartesian(lat: event.lat, lng: event.lng, radius: isLiveOnlyStage ? 1.045 : 1.06)
+                let eventColor = event.severity == .critical ? UIColor.systemRed : UIColor.systemOrange
+                marker.geometry?.firstMaterial?.emission.contents = eventColor.withAlphaComponent(isSelected ? 0.96 : (isLiveOnlyStage ? 0.68 : 0.82))
+                marker.position = GlobeMath.latLngToCartesian(lat: event.lat, lng: event.lng, radius: isLiveOnlyStage ? 1.038 : 1.05)
                 globe.addChildNode(marker)
             }
 
             for hotspot in vm.hotspotMarkers {
-                let haloRadius = CGFloat(isLiveOnlyStage ? (0.026 + hotspot.intensity * 0.024) : (0.05 + hotspot.intensity * 0.05))
+                let haloRadius = CGFloat(isLiveOnlyStage ? (0.016 + hotspot.intensity * 0.018) : (0.03 + hotspot.intensity * 0.032))
                 let halo = SCNNode(geometry: SCNSphere(radius: haloRadius))
                 halo.name = "hotspot-\(hotspot.id)"
                 halo.geometry?.firstMaterial?.lightingModel = .constant
-                halo.geometry?.firstMaterial?.diffuse.contents = UIColor.systemOrange.withAlphaComponent(selectedHotspotId == hotspot.id ? 0.18 : (isLiveOnlyStage ? 0.06 : 0.14))
-                halo.geometry?.firstMaterial?.emission.contents = UIColor.systemOrange.withAlphaComponent(isLiveOnlyStage ? 0.06 : 0.14)
-                halo.position = GlobeMath.latLngToCartesian(lat: hotspot.lat, lng: hotspot.lng, radius: isLiveOnlyStage ? 1.055 : 1.08)
+                halo.geometry?.firstMaterial?.diffuse.contents = UIColor.systemOrange.withAlphaComponent(selectedHotspotId == hotspot.id ? 0.12 : (isLiveOnlyStage ? 0.04 : 0.08))
+                halo.geometry?.firstMaterial?.emission.contents = UIColor.systemOrange.withAlphaComponent(isLiveOnlyStage ? 0.05 : 0.12)
+                halo.position = GlobeMath.latLngToCartesian(lat: hotspot.lat, lng: hotspot.lng, radius: isLiveOnlyStage ? 1.048 : 1.07)
                 globe.addChildNode(halo)
             }
 
-            for arc in vm.arcs.prefix(34) {
+            for arc in vm.arcs.prefix(24) {
                 let points = GlobeMath.greatCircleArc(
                     from: (arc.fromLat, arc.fromLng),
                     to: (arc.toLat, arc.toLng),
-                    altitude: selectedArcId == arc.id ? 0.13 : 0.1
+                    steps: 42,
+                    altitude: selectedArcId == arc.id ? 0.22 : 0.18
                 )
                 let source = SCNGeometrySource(vertices: points)
                 var indices: [Int32] = []
@@ -171,10 +188,10 @@ struct GlobeView: UIViewRepresentable {
                 }
                 let element = SCNGeometryElement(indices: indices, primitiveType: .line)
                 let geometry = SCNGeometry(sources: [source], elements: [element])
-                geometry.firstMaterial?.diffuse.contents = UIColor(
-                    tierColor(tier: arc.tier).opacity(selectedArcId == arc.id ? 0.9 : 0.6)
-                )
-                geometry.firstMaterial?.lightingModel = SCNMaterial.LightingModel.constant
+                let arcColor = UIColor(tierColor(tier: arc.tier))
+                geometry.firstMaterial?.diffuse.contents = arcColor.withAlphaComponent(selectedArcId == arc.id ? 0.92 : 0.58)
+                geometry.firstMaterial?.emission.contents = arcColor.withAlphaComponent(selectedArcId == arc.id ? 0.62 : 0.22)
+                geometry.firstMaterial?.lightingModel = .constant
                 let arcNode = SCNNode(geometry: geometry)
                 arcNode.name = "arc-\(arc.id)"
                 globe.addChildNode(arcNode)
@@ -210,7 +227,10 @@ struct GlobeView: UIViewRepresentable {
             guard let camera = scnView?.scene?.rootNode.childNode(withName: "camera", recursively: false) else { return }
             markInteraction()
             cameraDistance /= Float(gesture.scale)
-            cameraDistance = min(max(cameraDistance, Float(3.5 / Constants.globeMaxZoom)), Float(3.5 / Constants.globeMinZoom))
+            cameraDistance = min(
+                max(cameraDistance, Float(Constants.globeCameraDistance / Constants.globeMaxZoom)),
+                Float(Constants.globeCameraDistance / Constants.globeMinZoom)
+            )
             camera.position.z = cameraDistance
             gesture.scale = 1
             updateProjectedOverlays()

@@ -9,92 +9,73 @@ enum GlobeScene {
         let cameraNode = SCNNode()
         cameraNode.name = "camera"
         let camera = SCNCamera()
-        camera.fieldOfView = 36
+        camera.fieldOfView = theme == .night ? 32 : 34
         camera.zFar = 100
         camera.wantsHDR = true
+        camera.bloomIntensity = theme == .night ? 1.12 : 0.38
+        camera.bloomThreshold = theme == .night ? 0.18 : 0.28
+        camera.bloomBlurRadius = theme == .night ? 22 : 16
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0, 0.02, 4.4)
+        cameraNode.position = SCNVector3(0, 0.02, Float(Constants.globeCameraDistance))
         scene.rootNode.addChildNode(cameraNode)
 
         let ambientNode = SCNNode()
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = theme == .night ? 420 : 820
-        ambient.color = theme == .night ? UIColor(red: 0.7, green: 0.78, blue: 1, alpha: 1) : UIColor.white
+        ambient.intensity = theme == .night ? 240 : 480
+        ambient.color = theme == .night
+            ? UIColor(red: 0.54, green: 0.66, blue: 0.98, alpha: 1)
+            : UIColor(red: 0.96, green: 0.98, blue: 1, alpha: 1)
         ambientNode.light = ambient
         scene.rootNode.addChildNode(ambientNode)
 
         let keyLightNode = SCNNode()
         let keyLight = SCNLight()
-        keyLight.type = .omni
-        keyLight.intensity = theme == .night ? 420 : 560
-        keyLight.color = theme == .night ? UIColor(red: 0.72, green: 0.84, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.97, blue: 0.94, alpha: 1)
+        keyLight.type = .directional
+        keyLight.intensity = theme == .night ? 900 : 1_050
+        keyLight.color = theme == .night
+            ? UIColor(red: 0.84, green: 0.91, blue: 1, alpha: 1)
+            : UIColor(red: 0.92, green: 0.96, blue: 1, alpha: 1)
         keyLightNode.light = keyLight
-        keyLightNode.position = SCNVector3(2.4, 1.8, 2.8)
+        keyLightNode.eulerAngles = SCNVector3(-0.62, 0.78, 0)
         scene.rootNode.addChildNode(keyLightNode)
 
         let fillLightNode = SCNNode()
         let fillLight = SCNLight()
         fillLight.type = .omni
-        fillLight.intensity = theme == .night ? 90 : 160
-        fillLight.color = theme == .night ? UIColor(red: 0.3, green: 0.72, blue: 0.86, alpha: 1) : UIColor(red: 0.55, green: 0.68, blue: 0.98, alpha: 1)
+        fillLight.intensity = theme == .night ? 180 : 260
+        fillLight.color = theme == .night
+            ? UIColor(red: 0.2, green: 0.46, blue: 0.95, alpha: 1)
+            : UIColor(red: 0.56, green: 0.7, blue: 0.98, alpha: 1)
         fillLightNode.light = fillLight
-        fillLightNode.position = SCNVector3(-2.1, -0.6, 2.2)
+        fillLightNode.position = SCNVector3(-2.6, -0.4, 2.9)
         scene.rootNode.addChildNode(fillLightNode)
 
         let globeNode = makeGlobeNode(theme: theme)
         globeNode.name = "globe"
-        globeNode.eulerAngles = SCNVector3(-0.08, -0.32, 0.02)
+        globeNode.eulerAngles = SCNVector3(-0.16, -0.14, 0)
         scene.rootNode.addChildNode(globeNode)
 
         return scene
     }
 
     private static func makeGlobeNode(theme: ThemeMode) -> SCNNode {
-        let sphere = SCNSphere(radius: 1)
-        sphere.segmentCount = 96
-        sphere.firstMaterial?.diffuse.contents = baseGlobeTexture(theme: theme)
-        sphere.firstMaterial?.lightingModel = .lambert
-        sphere.firstMaterial?.ambient.contents = theme == .night
-            ? UIColor(red: 0.08, green: 0.12, blue: 0.2, alpha: 1)
-            : UIColor(red: 0.34, green: 0.42, blue: 0.56, alpha: 1)
-        sphere.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.03, green: 0.08, blue: 0.16, alpha: 0.06)
-            : UIColor.clear
-        sphere.firstMaterial?.multiply.contents = theme == .night
-            ? UIColor(red: 0.82, green: 0.9, blue: 1, alpha: 1)
-            : UIColor.white
-        sphere.firstMaterial?.specular.contents = UIColor.clear
-        sphere.firstMaterial?.transparency = 1
-        sphere.firstMaterial?.locksAmbientWithDiffuse = false
+        let globeNode = SCNNode()
+        globeNode.scale = SCNVector3(0.82, 0.82, 0.82)
 
-        let globeNode = SCNNode(geometry: sphere)
-        globeNode.scale = SCNVector3(0.8, 0.8, 0.8)
+        let ocean = SCNSphere(radius: 1)
+        ocean.segmentCount = 128
+        ocean.firstMaterial?.diffuse.contents = oceanBaseColor(theme: theme)
+        ocean.firstMaterial?.ambient.contents = oceanAmbientColor(theme: theme)
+        ocean.firstMaterial?.emission.contents = oceanEmissionColor(theme: theme)
+        ocean.firstMaterial?.specular.contents = UIColor.clear
+        ocean.firstMaterial?.lightingModel = .lambert
+        ocean.firstMaterial?.transparency = theme == .night ? 0.98 : 0.96
+        globeNode.addChildNode(SCNNode(geometry: ocean))
+
         globeNode.addChildNode(makeDotFieldNode(theme: theme))
-
-        let atmosphere = SCNSphere(radius: 1.04)
-        atmosphere.firstMaterial?.diffuse.contents = theme == .night
-            ? UIColor(red: 0.24, green: 0.58, blue: 1, alpha: 0.04)
-            : UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 0.05)
-        atmosphere.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.12, green: 0.3, blue: 0.9, alpha: 0.1)
-            : UIColor(red: 0.3, green: 0.48, blue: 0.88, alpha: 0.08)
-        atmosphere.firstMaterial?.transparency = theme == .night ? 0.18 : 0.28
-        atmosphere.firstMaterial?.lightingModel = .constant
-        atmosphere.firstMaterial?.cullMode = .front
-        let atmosphereNode = SCNNode(geometry: atmosphere)
-        globeNode.addChildNode(atmosphereNode)
-
-        let ring = SCNTube(innerRadius: 1.19, outerRadius: 1.205, height: 0.003)
-        ring.firstMaterial?.diffuse.contents = UIColor.white.withAlphaComponent(theme == .night ? 0.05 : 0.09)
-        ring.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.32, green: 0.58, blue: 0.96, alpha: 0.04)
-            : UIColor(red: 0.42, green: 0.55, blue: 0.88, alpha: 0.06)
-        ring.firstMaterial?.lightingModel = .constant
-        let ringNode = SCNNode(geometry: ring)
-        ringNode.eulerAngles.x = .pi / 2.55
-        ringNode.eulerAngles.z = .pi / 8
-        globeNode.addChildNode(ringNode)
+        globeNode.addChildNode(makeGlowShellNode(theme: theme, radius: 1.035, transparency: theme == .night ? 0.26 : 0.2))
+        globeNode.addChildNode(makeGlowShellNode(theme: theme, radius: 1.095, transparency: theme == .night ? 0.12 : 0.08))
 
         return globeNode
     }
@@ -102,74 +83,90 @@ enum GlobeScene {
     private static func makeDotFieldNode(theme: ThemeMode) -> SCNNode {
         let root = SCNNode()
 
-        let majorDot = SCNSphere(radius: 0.0058)
+        let majorDot = SCNSphere(radius: theme == .night ? 0.0042 : 0.0039)
         majorDot.segmentCount = 10
         majorDot.firstMaterial?.lightingModel = .constant
         majorDot.firstMaterial?.diffuse.contents = theme == .night
-            ? UIColor(red: 0.86, green: 0.94, blue: 1, alpha: 0.96)
-            : UIColor.white.withAlphaComponent(0.92)
+            ? UIColor(red: 0.94, green: 0.97, blue: 1, alpha: 0.98)
+            : UIColor(red: 0.35, green: 0.43, blue: 0.56, alpha: 0.92)
         majorDot.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.4, green: 0.72, blue: 1, alpha: 0.72)
-            : UIColor(red: 0.35, green: 0.56, blue: 1, alpha: 0.4)
+            ? UIColor(red: 0.4, green: 0.66, blue: 1, alpha: 0.76)
+            : UIColor(red: 0.68, green: 0.8, blue: 1, alpha: 0.12)
 
-        let minorDot = SCNSphere(radius: 0.0038)
+        let minorDot = SCNSphere(radius: theme == .night ? 0.0031 : 0.0028)
         minorDot.segmentCount = 8
         minorDot.firstMaterial?.lightingModel = .constant
         minorDot.firstMaterial?.diffuse.contents = theme == .night
-            ? UIColor(red: 0.78, green: 0.88, blue: 1, alpha: 0.82)
-            : UIColor.white.withAlphaComponent(0.68)
+            ? UIColor(red: 0.82, green: 0.9, blue: 1, alpha: 0.86)
+            : UIColor(red: 0.46, green: 0.56, blue: 0.72, alpha: 0.7)
         minorDot.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.28, green: 0.56, blue: 1, alpha: 0.34)
-            : UIColor(red: 0.32, green: 0.5, blue: 1, alpha: 0.22)
+            ? UIColor(red: 0.24, green: 0.52, blue: 1, alpha: 0.28)
+            : UIColor(red: 0.64, green: 0.76, blue: 1, alpha: 0.08)
 
-        let coastDot = SCNSphere(radius: 0.0046)
+        let coastDot = SCNSphere(radius: theme == .night ? 0.0046 : 0.0042)
         coastDot.segmentCount = 10
         coastDot.firstMaterial?.lightingModel = .constant
         coastDot.firstMaterial?.diffuse.contents = theme == .night
-            ? UIColor(red: 0.92, green: 0.97, blue: 1, alpha: 0.96)
-            : UIColor.white.withAlphaComponent(0.98)
+            ? UIColor(red: 0.97, green: 0.98, blue: 1, alpha: 1)
+            : UIColor(red: 0.24, green: 0.35, blue: 0.54, alpha: 0.96)
         coastDot.firstMaterial?.emission.contents = theme == .night
-            ? UIColor(red: 0.48, green: 0.78, blue: 1, alpha: 0.82)
-            : UIColor(red: 0.4, green: 0.62, blue: 1, alpha: 0.36)
+            ? UIColor(red: 0.46, green: 0.76, blue: 1, alpha: 0.84)
+            : UIColor(red: 0.55, green: 0.72, blue: 1, alpha: 0.14)
 
-        for lat in stride(from: -82.0, through: 82.0, by: 3.25) {
-            for lng in stride(from: -180.0, through: 176.75, by: 3.25) {
+        for lat in stride(from: -82.0, through: 82.0, by: 2.9) {
+            for lng in stride(from: -180.0, through: 177.1, by: 2.9) {
                 let landDensity = landDensity(lat: lat, lng: lng)
                 let coastlineDensity = coastlineDensity(lat: lat, lng: lng)
                 let noise = jitter(lat: lat, lng: lng)
                 let polarFade = max(0.18, 1 - abs(lat) / 92)
                 let visibilityThreshold = if coastlineDensity > 0.26 {
-                    0.16
+                    0.12
                 } else if landDensity > 0.72 {
-                    0.18
+                    0.14
                 } else if landDensity > 0.42 {
-                    0.4
+                    0.3
                 } else {
                     0.92
                 }
                 guard noise >= visibilityThreshold else { continue }
 
                 let geometry: SCNSphere
-                if coastlineDensity > 0.22 {
+                if coastlineDensity > 0.18 {
                     geometry = coastDot
-                } else if landDensity > 0.62 {
+                } else if landDensity > 0.58 {
                     geometry = majorDot
-                } else if landDensity > 0.26 {
+                } else if landDensity > 0.24 {
                     geometry = minorDot
                 } else {
                     continue
                 }
 
                 let dot = SCNNode(geometry: geometry)
-                let altitude = 1.0024 + landDensity * 0.01 + coastlineDensity * 0.016
+                let altitude = 1.003 + landDensity * 0.008 + coastlineDensity * 0.012
                 dot.position = GlobeMath.latLngToCartesian(lat: lat, lng: lng, radius: altitude)
-                let opacity = 0.16 + polarFade * 0.12 + landDensity * 0.4 + coastlineDensity * 0.42
-                dot.opacity = CGFloat(min(0.88, max(opacity, 0.12)))
+                let opacity = 0.12 + polarFade * 0.1 + landDensity * 0.42 + coastlineDensity * 0.34
+                dot.opacity = CGFloat(min(0.98, max(opacity, theme == .night ? 0.16 : 0.1)))
                 root.addChildNode(dot)
             }
         }
 
         return root
+    }
+
+    private static func makeGlowShellNode(theme: ThemeMode, radius: CGFloat, transparency: CGFloat) -> SCNNode {
+        let atmosphere = SCNSphere(radius: radius)
+        atmosphere.segmentCount = 128
+        atmosphere.firstMaterial?.diffuse.contents = theme == .night
+            ? UIColor(red: 0.32, green: 0.58, blue: 1, alpha: 0.06)
+            : UIColor(red: 0.66, green: 0.8, blue: 1, alpha: 0.07)
+        atmosphere.firstMaterial?.emission.contents = theme == .night
+            ? UIColor(red: 0.26, green: 0.54, blue: 1, alpha: 0.22)
+            : UIColor.white.withAlphaComponent(0.18)
+        atmosphere.firstMaterial?.transparency = transparency
+        atmosphere.firstMaterial?.lightingModel = .constant
+        atmosphere.firstMaterial?.cullMode = .front
+        atmosphere.firstMaterial?.writesToDepthBuffer = false
+        return SCNNode(geometry: atmosphere)
     }
 
     private static let landSampler = GlobeTextureSampler(named: "earth-blue-marble")
@@ -231,61 +228,22 @@ enum GlobeScene {
         return (a + b + 2) / 4
     }
 
-    private static func globeTexture(theme: ThemeMode) -> UIImage {
-        if let image = GlobeAssetLoader.image(named: theme == .night ? "earth-black-marble" : "earth-blue-marble") {
-            return image
-        }
-
-        let size = CGSize(width: 2048, height: 1024)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { context in
-            let cgContext = context.cgContext
-            let colors = theme == .night
-                ? [UIColor(red: 0.03, green: 0.08, blue: 0.18, alpha: 1).cgColor,
-                   UIColor(red: 0.08, green: 0.19, blue: 0.36, alpha: 1).cgColor,
-                   UIColor(red: 0.02, green: 0.06, blue: 0.12, alpha: 1).cgColor]
-                : [UIColor(red: 0.09, green: 0.22, blue: 0.48, alpha: 1).cgColor,
-                   UIColor(red: 0.22, green: 0.44, blue: 0.72, alpha: 1).cgColor,
-                   UIColor(red: 0.08, green: 0.16, blue: 0.32, alpha: 1).cgColor]
-            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.45, 1])!
-            cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-
-            cgContext.setStrokeColor(UIColor.white.withAlphaComponent(theme == .night ? 0.08 : 0.1).cgColor)
-            cgContext.setLineWidth(1)
-
-            stride(from: 0, through: Int(size.width), by: 128).forEach { x in
-                let lineX = CGFloat(x)
-                cgContext.move(to: CGPoint(x: lineX, y: 0))
-                cgContext.addLine(to: CGPoint(x: lineX, y: size.height))
-            }
-
-            stride(from: 0, through: Int(size.height), by: 96).forEach { y in
-                let lineY = CGFloat(y)
-                cgContext.move(to: CGPoint(x: 0, y: lineY))
-                cgContext.addLine(to: CGPoint(x: size.width, y: lineY))
-            }
-            cgContext.strokePath()
-
-            cgContext.setFillColor(
-                (theme == .night ? UIColor(red: 0.5, green: 0.85, blue: 1, alpha: 0.12) : UIColor.white.withAlphaComponent(0.16)).cgColor
-            )
-
-            let continents = [
-                CGRect(x: 240, y: 220, width: 320, height: 180),
-                CGRect(x: 760, y: 140, width: 420, height: 220),
-                CGRect(x: 1360, y: 280, width: 360, height: 200),
-                CGRect(x: 1540, y: 120, width: 180, height: 110)
-            ]
-
-            for rect in continents {
-                let path = UIBezierPath(roundedRect: rect, cornerRadius: rect.height * 0.44)
-                path.fill()
-            }
-        }
+    private static func oceanBaseColor(theme: ThemeMode) -> UIColor {
+        theme == .night
+            ? UIColor(red: 0.05, green: 0.1, blue: 0.2, alpha: 1)
+            : UIColor(red: 0.94, green: 0.97, blue: 1, alpha: 1)
     }
 
-    private static func baseGlobeTexture(theme: ThemeMode) -> UIImage {
-        GlobeAssetLoader.image(named: "earth-blue-marble") ?? globeTexture(theme: theme)
+    private static func oceanAmbientColor(theme: ThemeMode) -> UIColor {
+        theme == .night
+            ? UIColor(red: 0.06, green: 0.14, blue: 0.28, alpha: 1)
+            : UIColor(red: 0.82, green: 0.88, blue: 0.98, alpha: 1)
+    }
+
+    private static func oceanEmissionColor(theme: ThemeMode) -> UIColor {
+        theme == .night
+            ? UIColor(red: 0.1, green: 0.22, blue: 0.46, alpha: 0.18)
+            : UIColor(red: 0.66, green: 0.78, blue: 0.98, alpha: 0.08)
     }
 }
 

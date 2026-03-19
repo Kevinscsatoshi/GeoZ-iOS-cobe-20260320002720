@@ -243,26 +243,60 @@ struct HomeView: View {
 
     private func globeStage(in proxy: GeometryProxy) -> some View {
         let compact = proxy.size.width < 430
-        let stageSize = min(proxy.size.width * (compact ? 0.72 : 0.78), compact ? 332 : 428)
-        let stageOffset = compact ? -proxy.size.height * 0.1 : -proxy.size.height * 0.06
+        let stageSize = min(proxy.size.width * (compact ? 0.78 : 0.82), compact ? 352 : 452)
+        let stageOffset = compact ? -proxy.size.height * 0.11 : -proxy.size.height * 0.07
 
-        return Circle()
-            .fill(
-                RadialGradient(
-                    colors: [
-                        palette.accent.opacity(0.22),
-                        Color(hex: 0x3A9BFF, alpha: 0.08),
-                        .clear
-                    ],
-                    center: .center,
-                    startRadius: 18,
-                    endRadius: stageSize * 0.46
+        return ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color.white.opacity(themeManager.mode == .night ? 0.18 : 0.42),
+                            palette.accent.opacity(themeManager.mode == .night ? 0.16 : 0.12),
+                            .clear
+                        ],
+                        center: .center,
+                        startRadius: 10,
+                        endRadius: stageSize * 0.42
+                    )
                 )
-            )
-            .frame(width: stageSize, height: stageSize)
-            .offset(y: stageOffset)
-            .blur(radius: 42)
-            .allowsHitTesting(false)
+                .frame(width: stageSize, height: stageSize)
+                .blur(radius: 46)
+
+            Circle()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(themeManager.mode == .night ? 0.22 : 0.4),
+                            palette.accent.opacity(themeManager.mode == .night ? 0.18 : 0.12),
+                            .clear
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+                .frame(width: stageSize * 0.88, height: stageSize * 0.88)
+                .blur(radius: 10)
+
+            Ellipse()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            palette.accent.opacity(themeManager.mode == .night ? 0.18 : 0.1),
+                            .clear
+                        ],
+                        center: .center,
+                        startRadius: 6,
+                        endRadius: stageSize * 0.26
+                    )
+                )
+                .frame(width: stageSize * 0.7, height: stageSize * 0.42)
+                .offset(x: stageSize * 0.18, y: stageSize * 0.18)
+                .blur(radius: 28)
+        }
+        .offset(y: stageOffset)
+        .allowsHitTesting(false)
     }
 }
 
